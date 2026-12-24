@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>全馬 16 週課表產生器｜數據解剖室</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>全馬 16 週課表產生器</h1>
+        <p>依 5K／10K 成績與週跑量，顯示全馬推估、訓練配速與課表。資料只在你的裝置上計算，不上傳。</p>
+      </header>
+
+      <section class="panel disclaimers">
+        <p>依據文獻設計，不代表整份課表經研究證實。推估時間不是保證。</p>
+        <p>開始前，請確認最近一個月跑過接近第 1 週長跑的距離（13／16／20 公里）。達不到就先累積跑量。</p>
+        <p>出現疼痛或身體不適請先停練；有慢性病、久未運動或懷孕，請先諮詢醫療人員。</p>
+        <p id="tier-warning" class="warn-tier hidden">這個跑量跑全馬，後段通常會比較辛苦。時間允許的話，先把跑量練起來再報名。</p>
+      </section>
+
+      <section class="panel form-panel no-print">
+        <h2>1. 輸入近期路跑成績</h2>
+        <div class="form-row">
+          <label>距離</label>
+          <div class="segmented" id="distance" role="group">
+            <button type="button" data-value="5k" aria-pressed="true">5K</button>
+            <button type="button" data-value="10k" aria-pressed="false">10K</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="minutes">成績（分、秒）</label>
+          <div class="time-inputs">
+            <input id="minutes" type="text" inputmode="numeric" pattern="[0-9]*" value="25" aria-label="分" />
+            <span>分</span>
+            <input id="seconds" type="text" inputmode="numeric" pattern="[0-9]*" value="0" aria-label="秒" />
+            <span>秒</span>
+          </div>
+          <p class="hint">合理範圍：5K 14:00–50:00、10K 29:00–105:00</p>
+        </div>
+
+        <h2>2. 最近一個月週跑量</h2>
+        <div class="form-row">
+          <label>請選最近一個月<strong>實際</strong>的週跑量，不是想達到的量。</label>
+          <div class="segmented" id="tier" role="group">
+            <button type="button" data-value="low" aria-pressed="false">40 公里以下</button>
+            <button type="button" data-value="mid" aria-pressed="true">40–65 公里</button>
+            <button type="button" data-value="high" aria-pressed="false">65 公里以上</button>
+          </div>
+        </div>
+
+        <h2>3. 練法</h2>
+        <div class="form-row">
+          <div class="segmented" id="method" role="group">
+            <button type="button" data-value="standard" aria-pressed="true">一般常規</button>
+            <button type="button" data-value="threshold" aria-pressed="false">挪威式（單次閾值）</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="input-alert" class="alert hidden" role="alert"></div>
+
+      <div id="print-summary" class="print-only panel"></div>
+
+      <section id="results" class="hidden">
+        <div class="panel">
+          <div class="toolbar no-print">
+            <button type="button" id="btn-print">列印／存 PDF</button>
+          </div>
+          <h2>全馬推估</h2>
+          <div id="marathon-estimate"></div>
+        </div>
+
+        <section class="panel">
+          <h2>訓練配速（估計）</h2>
+          <ul class="zone-list" id="zones"></ul>
+        </section>
+
+        <section class="panel">
+          <h2>16 週總覽</h2>
+          <div class="week-legend">
+            <span class="legend-normal">一般週</span>
+            <span class="legend-recovery">恢復週</span>
+            <span class="legend-taper">減量</span>
+            <span class="legend-race">比賽週</span>
+          </div>
+          <div class="week-bars" id="week-bars" aria-label="每週跑量長條圖"></div>
+          <p id="week-bars-caption" class="week-bars-caption hint"></p>
+        </section>
+
+        <section class="panel">
+          <h2 class="week-schedule-title">每週課表</h2>
+          <div class="week-toolbar no-print">
+            <button type="button" id="btn-expand-all" class="btn-secondary">全部展開</button>
+          </div>
+          <div id="weeks-container"></div>
+        </section>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          全馬推估公式改編自 Vickers &amp; Vertosick（2016），
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>，省略賽道難度調整。
+          論文：
+          <a href="https://doi.org/10.1186/s13102-016-0052-y" target="_blank" rel="noopener noreferrer">doi.org/10.1186/s13102-016-0052-y</a>
+        </p>
+      </footer>
+    </div>
+
+    <div id="why-modal" class="modal-backdrop no-print" role="dialog" aria-modal="true">
+      <div class="modal">
+        <h3 id="why-modal-title"></h3>
+        <p id="why-modal-body"></p>
+        <p id="why-modal-meta" class="meta"></p>
+        <button type="button" class="close" id="why-close">關閉</button>
+      </div>
+    </div>
+
+    <script src="calc.js"></script>
+    <script src="why.js"></script>
+    <script src="plans.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
