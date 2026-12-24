@@ -38,6 +38,7 @@ const els = {
   weeksContainer: document.getElementById('weeks-container'),
   tierWarning: document.getElementById('tier-warning'),
   printSummary: document.getElementById('print-summary'),
+  btnExcel: document.getElementById('btn-excel'),
   modal: document.getElementById('why-modal'),
   modalTitle: document.getElementById('why-modal-title'),
   modalBody: document.getElementById('why-modal-body'),
@@ -97,27 +98,15 @@ function parseInputs() {
   return parseTimeFields({ minutesRaw: els.min.value, secondsRaw: els.sec.value });
 }
 
-function zonePaceText(zones, zoneKey) {
-  const z = zones[zoneKey];
-  return formatPaceRange(z.low, z.high);
-}
-
 function dayPaceHtml(day, zones) {
-  const parts = [];
-  if (day.type === 'quality' && day.zone && zones[day.zone]) {
-    parts.push(`<div>主課配速 ${zonePaceText(zones, day.zone)}／公里</div>`);
-    parts.push(`<div class="pace-note">${WARMUP_NOTE}</div>`);
-  } else if (day.zone === 'easy' && day.mp_km) {
-    const easy = zonePaceText(zones, 'easy');
-    const mp = zonePaceText(zones, 'marathon');
-    const easyKm = roundKm(day.km - day.mp_km);
-    parts.push(
-      `<div>共 ${day.km} 公里：${easyKm} 公里輕鬆跑 ${easy}；${day.mp_km} 公里馬拉松配速 ${mp}</div>`
-    );
-  } else if (day.zone && zones[day.zone]) {
-    parts.push(`<div>配速 ${zonePaceText(zones, day.zone)}／公里</div>`);
-  }
-  return parts.join('');
+  const plain = exportDayPacePlain(day, zones);
+  if (!plain) return '';
+  return plain
+    .split('\n')
+    .map((line, i) =>
+      i > 0 && line === EXPORT_WARMUP_NOTE ? `<div class="pace-note">${line}</div>` : `<div>${line}</div>`
+    )
+    .join('');
 }
 
 function whyButton(key) {
@@ -154,7 +143,7 @@ function endPrintLayout() {
 }
 
 function raceWeekSummaryText(week) {
-  return `比賽週：賽前 ${week.total_km} 公里＋全馬 42.195 公里`;
+  return `比賽週：${exportRaceWeekTotalText(week)} 公里`;
 }
 
 function buildDayMap(week) {
@@ -317,6 +306,25 @@ function renderZones(zones) {
     .join('');
 }
 
+function setExportEnabled(enabled) {
+  if (els.btnExcel) els.btnExcel.disabled = !enabled;
+}
+
+function buildCurrentExportModel() {
+  const parsed = parseInputs();
+  if (!parsed.ok) return null;
+  const v = validateRaceInput(state.distance, parsed.minutes, parsed.seconds);
+  if (!v.ok) return null;
+  return buildExportModel({
+    distance: state.distance,
+    tier: state.tier,
+    method: state.method,
+    minutes: parsed.minutes,
+    seconds: parsed.seconds,
+    plansData: window.PLANS_DATA,
+  });
+}
+
 function updatePrintSummary(parsed, v) {
   const timeStr = `${parsed.minutes}:${String(parsed.seconds).padStart(2, '0')}`;
   els.printSummary.innerHTML = `
@@ -335,6 +343,7 @@ function render() {
     els.inputAlert.textContent = parsed.message;
     els.inputAlert.classList.remove('hidden');
     els.results.classList.add('hidden');
+    setExportEnabled(false);
     return;
   }
 
@@ -343,8 +352,11 @@ function render() {
     els.inputAlert.textContent = v.message;
     els.inputAlert.classList.remove('hidden');
     els.results.classList.add('hidden');
+    setExportEnabled(false);
     return;
   }
+
+  setExportEnabled(true);
 
   els.inputAlert.classList.add('hidden');
   els.results.classList.remove('hidden');
@@ -416,6 +428,11 @@ function init() {
 
   document.getElementById('btn-print').addEventListener('click', () => {
     window.print();
+  });
+
+  els.btnExcel.addEventListener('click', () => {
+    const model = buildCurrentExportModel();
+    if (model) downloadExcel(model);
   });
 
   window.addEventListener('beforeprint', beginPrintLayout);

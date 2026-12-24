@@ -514,22 +514,31 @@ header p {
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.5rem;
   margin-bottom: 1rem;
 }
 
 .toolbar button {
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.85rem;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
   font-family: inherit;
   cursor: pointer;
+  flex: 1 1 auto;
+  min-width: 7.5rem;
+  max-width: 100%;
+  font-size: 0.9rem;
 }
 
-.toolbar button:hover {
+.toolbar button:hover:not(:disabled) {
   border-color: var(--blue);
+}
+
+.toolbar button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .hidden {
