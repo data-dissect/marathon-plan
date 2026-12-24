@@ -3,7 +3,7 @@
 const DAYS_ORDER = ['一', '二', '三', '四', '五', '六', '日'];
 
 const TIER_LABELS = { low: '40 公里以下', mid: '40–65 公里', high: '65 公里以上' };
-const METHOD_LABELS = { standard: '一般常規', threshold: '挪威式（單次閾值）' };
+const METHOD_LABELS = { standard: '一般常規', threshold: '單次閾值（社群改編）' };
 const DISTANCE_LABELS = { '5k': '5K', '10k': '10K' };
 
 const DEFAULT_TIME = {
@@ -323,7 +323,34 @@ function updatePrintSummary(parsed) {
   `;
 }
 
+function renderOriginal() {
+  const cell = (slot) =>
+    `<td class="day-cell kind-${slot.kind}">${slot.lines
+      .map((l, i) => `<div class="cell-line${i === 0 ? ' cell-title' : ''}">${escapeHtml(l)}</div>`)
+      .join('')}</td>`;
+  const row = (label, slot) =>
+    `<tr><th class="col-week" scope="row">${label}</th>${ORIGINAL_WEEK.map((d) => cell(d[slot])).join('')}</tr>`;
+  document.getElementById('original-table').innerHTML = `
+    <table class="master-table original-table">
+      <thead><tr><th class="col-week" scope="col">時段</th>${ORIGINAL_WEEK.map((d) => `<th scope="col">週${d.day}</th>`).join('')}</tr></thead>
+      <tbody>${row('早上', 'am')}${row('晚上', 'pm')}</tbody>
+    </table>`;
+  document.getElementById('original-notes').innerHTML = ORIGINAL_NOTES.map((n) => `<li>${escapeHtml(n)}</li>`).join('');
+  document.getElementById('original-source').innerHTML =
+    `出處：${escapeHtml(ORIGINAL_SOURCE.cite)}。${formatWhySourceHtml(ORIGINAL_SOURCE.doi)}`;
+}
+
 function render() {
+  const isOriginal = state.method === 'original';
+  document.getElementById('original-view').classList.toggle('hidden', !isOriginal);
+  document.getElementById('method-hint').classList.toggle('hidden', !isOriginal);
+  els.printSummary.classList.toggle('hidden', isOriginal);
+  if (isOriginal) {
+    els.inputAlert.classList.add('hidden');
+    els.results.classList.add('hidden');
+    return;
+  }
+
   const parsed = parseInputs();
   if (!parsed.ok) {
     els.inputAlert.textContent = parsed.message;
@@ -384,6 +411,7 @@ function init() {
   }
 
   renderReferences();
+  renderOriginal();
   bindDistance();
   bindSegmented(els.tier, 'tier');
   bindSegmented(els.method, 'method');
@@ -401,6 +429,11 @@ function init() {
 
   document.getElementById('btn-print').addEventListener('click', () => {
     window.print();
+  });
+
+  document.getElementById('btn-print-original').addEventListener('click', () => window.print());
+  document.getElementById('btn-excel-original').addEventListener('click', () => {
+    downloadXlsxBytes(buildXlsxBytes(buildOriginalSheets()), ORIGINAL_FILENAME);
   });
 
   els.btnExcel.addEventListener('click', () => {

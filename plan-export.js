@@ -4,7 +4,7 @@
 const EXPORT_DAYS_ORDER = ['一', '二', '三', '四', '五', '六', '日'];
 
 const EXPORT_TIER_LABELS = { low: '40 公里以下', mid: '40–65 公里', high: '65 公里以上' };
-const EXPORT_METHOD_LABELS = { standard: '一般常規', threshold: '挪威式（單次閾值）' };
+const EXPORT_METHOD_LABELS = { standard: '一般常規', threshold: '單次閾值（社群改編）' };
 const EXPORT_DISTANCE_LABELS = { '5k': '5K', '10k': '10K' };
 const EXPORT_WARMUP_NOTE = '總公里數含熱身與收操，熱身收操用輕鬆跑配速。';
 const TOOL_URL = 'https://data-dissect.github.io/marathon-plan/';
@@ -182,7 +182,7 @@ function buildFilename(distance, minutes, seconds, tier, method) {
   const dist = distance === '5k' ? '5K' : '10K';
   const t = `${minutes}m${String(seconds).padStart(2, '0')}s`;
   const tierPart = { low: '40以下km', mid: '40-65km', high: '65以上km' }[tier];
-  const methodPart = method === 'standard' ? '一般常規' : '挪威式';
+  const methodPart = method === 'standard' ? '一般常規' : '單次閾值';
   const raw = `全馬16週課表_${dist}-${t}_${tierPart}_${methodPart}.xlsx`;
   return raw.replace(/[\\/:*?"<>|]/g, '_');
 }

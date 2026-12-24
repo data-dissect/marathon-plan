@@ -538,6 +538,29 @@ header p {
   outline-offset: -2px;
 }
 
+.original-table .day-cell {
+  cursor: default;
+}
+
+.original-lead {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+  color: var(--amber);
+}
+
+#original-source a {
+  color: var(--blue);
+}
+
+.original-notes {
+  margin: 0.85rem 0 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.original-notes li {
+  margin-bottom: 0.4rem;
+}
+
 .ref-jump,
 .reminders-panel a.ref-jump {
   margin-left: 0.35rem;
@@ -1069,8 +1092,12 @@ header p {
     background: #f2f2f2 !important;
   }
 
-  .print-only {
+  .print-only:not(.hidden) {
     display: block !important;
+  }
+
+  .original-lead {
+    color: #000 !important;
   }
 
   .panel,

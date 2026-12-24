@@ -232,14 +232,17 @@ function buildExcelBytes(model) {
 }
 
 function downloadExcel(model) {
-  const bytes = buildExcelBytes(model);
+  downloadXlsxBytes(buildExcelBytes(model), model.filename);
+}
+
+function downloadXlsxBytes(bytes, filename) {
   const blob = new Blob([bytes], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = model.filename;
+  a.download = filename;
   a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
@@ -253,4 +256,5 @@ if (typeof module !== 'undefined' && module.exports) {
 if (typeof globalThis !== 'undefined') {
   globalThis.buildExcelBytes = buildExcelBytes;
   globalThis.downloadExcel = downloadExcel;
+  globalThis.downloadXlsxBytes = downloadXlsxBytes;
 }

@@ -59,8 +59,10 @@
             <div class="form-row">
               <div class="segmented segmented-stack" id="method" role="group">
                 <button type="button" data-value="standard" aria-pressed="true">一般常規</button>
-                <button type="button" data-value="threshold" aria-pressed="false">挪威式（單次閾值）</button>
+                <button type="button" data-value="threshold" aria-pressed="false">單次閾值（社群改編）</button>
+                <button type="button" data-value="original" aria-pressed="false">挪威雙閾值（原版）</button>
               </div>
+              <p id="method-hint" class="hint hidden">原版是固定的一週，不會隨成績和週跑量改變。</p>
             </div>
           </div>
         </div>
@@ -128,6 +130,21 @@
         </section>
       </section>
 
+      <section id="original-view" class="hidden">
+        <div class="toolbar no-print results-toolbar">
+          <button type="button" id="btn-print-original">列印／存 PDF</button>
+          <button type="button" id="btn-excel-original">下載 Excel</button>
+        </div>
+        <section class="panel">
+          <h2>挪威雙閾值：原版的一週</h2>
+          <p class="original-lead">世界級 1500／5000 公尺選手的範例，不是全馬課表。</p>
+          <p class="scroll-hint no-print">左右滑動看整週</p>
+          <div id="original-table" class="master-scroll-wrap"></div>
+          <ul id="original-notes" class="original-notes"></ul>
+          <p id="original-source" class="hint"></p>
+        </section>
+      </section>
+
       <section class="panel references-panel" id="references">
         <h2>參考論文</h2>
         <p class="references-intro" id="references-intro"></p>
@@ -152,6 +169,7 @@
     <script src="why.js"></script>
     <script src="plans.js"></script>
     <script src="references.js"></script>
+    <script src="original.js"></script>
     <script src="plan-export.js"></script>
     <script src="xlsx.js"></script>
     <script src="excel-export.js"></script>
