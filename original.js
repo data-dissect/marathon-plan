@@ -3,7 +3,7 @@
  * km 是表上寫明的距離加總（輕鬆跑＋以距離計的主課）；週二早上 5×6 分鐘只寫時間，不估公里數。
  */
 const ORIGINAL_SOURCE = {
-  cite: 'Casado 等 2023，International Journal of Environmental Research and Public Health，表 2（改編自 Bakken）',
+  cite: 'Casado 等 2023，International Journal of Environmental Research and Public Health，表 2（改編自 Bakken），CC BY 4.0 授權，本頁譯成中文並重新排版',
   doi: '10.3390/ijerph20053782',
 };
 

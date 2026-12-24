@@ -12,7 +12,7 @@ const REFERENCE_PAPERS = [
   },
   {
     cite: 'BMC Sports Science, Medicine and Rehabilitation 2016，Vickers & Vertosick，2,303 名業餘跑者',
-    use: '全馬推估公式',
+    use: '全馬推估公式（CC BY 4.0 授權，本工具省略賽道難度調整）',
     doi: '10.1186/s13102-016-0052-y',
   },
   {
@@ -32,7 +32,7 @@ const REFERENCE_PAPERS = [
   },
   {
     cite: 'International Journal of Environmental Research and Public Health 2023，Casado 等，世界級 1500／5000 公尺選手',
-    use: '挪威雙閾值',
+    use: '挪威雙閾值（原版一週譯自表 2，CC BY 4.0 授權）',
     doi: '10.3390/ijerph20053782',
   },
   {
