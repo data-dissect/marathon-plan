@@ -26,9 +26,98 @@ function exportRoundKm(km) {
   return Math.round(km * 10) / 10;
 }
 
+function exportKmLabel(km) {
+  const r = exportRoundKm(km);
+  const n = Number(r);
+  const s = Number.isInteger(n) ? String(n) : String(r);
+  return `${s}K`;
+}
+
+function computePlanSummaryStats(weeks) {
+  let totalKmExRace = 0;
+  let peakWeekKm = 0;
+  let maxLongRunKm = 0;
+  for (const w of weeks) {
+    // 比賽週的 total_km 只含賽前練跑，不含 42.195
+    totalKmExRace += w.total_km;
+    if (w.total_km > peakWeekKm) peakWeekKm = w.total_km;
+    for (const d of w.days) {
+      if (d.type === 'long' && d.km > maxLongRunKm) maxLongRunKm = d.km;
+    }
+  }
+  return {
+    totalKmExRace: exportRoundKm(totalKmExRace),
+    peakWeekKm,
+    maxLongRunKm,
+  };
+}
+
 function exportZonePaceText(zones, zoneKey) {
   const z = zones[zoneKey];
   return formatPaceRange(z.low, z.high);
+}
+
+function exportMainShort(main) {
+  if (!main) return '';
+  return main.replace(/組間慢跑\s*(\d+)(?:[–-]\d+)?\s*分鐘/g, '休 $1 分');
+}
+
+function exportMarathonSplitKm(day) {
+  if (!day) return null;
+  if (day.mp_km) return day.mp_km;
+  const m = day.main && day.main.match(/最後\s*(\d+(?:\.\d+)?)\s*公里用馬拉松配速/);
+  return m ? parseFloat(m[1]) : null;
+}
+
+function exportDayPaceDisplayLines(day, zones) {
+  if (!day) return [];
+  const mpKm = exportMarathonSplitKm(day);
+  if (mpKm != null && day.km > mpKm) {
+    const easyKm = exportRoundKm(day.km - mpKm);
+    const easy = exportZonePaceText(zones, 'easy');
+    const mp = exportZonePaceText(zones, 'marathon');
+    return [`前 ${exportKmLabel(easyKm)} ${easy}`, `後 ${exportKmLabel(mpKm)} ${mp}`];
+  }
+  if (day.type === 'quality' && day.zone && zones[day.zone]) {
+    return [exportZonePaceText(zones, day.zone)];
+  }
+  if (day.zone && zones[day.zone]) {
+    return [exportZonePaceText(zones, day.zone)];
+  }
+  return [];
+}
+
+/** @returns {string[]} 總表格內分行（不含 HTML） */
+function exportDayTableCellLines(day, zones) {
+  if (!day) return ['休息'];
+  const lines = [`${day.name} ${exportRoundKm(day.km)}`];
+  const main = exportMainShort(day.main);
+  const mpKm = exportMarathonSplitKm(day);
+  const mainIsMpOnly =
+    day.main && mpKm != null && day.main.match(/最後\s*\d+(?:\.\d+)?\s*公里用馬拉松配速/);
+  if (main && !(mainIsMpOnly && exportDayPaceDisplayLines(day, zones).length > 1)) {
+    lines.push(main);
+  }
+  for (const pl of exportDayPaceDisplayLines(day, zones)) lines.push(pl);
+  return lines;
+}
+
+/** 總表／Excel 第 1 張表共用（真正換行） */
+function exportDayTableCellText(day, zones) {
+  return exportDayTableCellLines(day, zones).join('\n');
+}
+
+function exportWeekColumnText(week) {
+  const line1 = `第 ${week.week} 週`;
+  if (week.week === 16) return `${line1}\n比賽週`;
+  if (week.recovery) return `${line1}\n恢復週`;
+  if (week.phase === '減量') return `${line1}\n減量`;
+  return `${line1}\n${week.phase}`;
+}
+
+function exportWeekTotalDisplay(week) {
+  if (week.week === 16) return `${week.total_km}\n＋全馬`;
+  return String(week.total_km);
 }
 
 function exportDayPacePlain(day, zones, options = {}) {
@@ -128,7 +217,7 @@ function buildExportModel(input) {
     for (const dayName of EXPORT_DAYS_ORDER) {
       const day = dayMap[dayName];
       dayCells[dayName] = {
-        text: exportDayCellLines(day, zones, { includeWarmupNote: false }).join('\n'),
+        text: exportDayTableCellText(day, zones),
         kind: exportDayKind(day),
       };
       detailRows.push({
@@ -147,15 +236,17 @@ function buildExportModel(input) {
     weekRows.push({
       week: week.week,
       phase: exportWeekPhaseLabel(week),
+      weekCol: exportWeekColumnText(week),
       totalKm: week.total_km,
+      totalDisplay: exportWeekTotalDisplay(week),
       days: dayCells,
     });
   }
 
   const zoneOrder = ['easy', 'marathon', 'threshold', 'sub_threshold', 'interval'];
-  const paceLines = zoneOrder.map((k) => {
+  const zoneTableRows = zoneOrder.map((k) => {
     const z = zones[k];
-    return `${z.label}：${formatPaceRange(z.low, z.high)}／公里（${z.feel}）`;
+    return [z.label, `${formatPaceRange(z.low, z.high)}／公里`, z.feel];
   });
 
   const metaLines = [
@@ -164,27 +255,26 @@ function buildExportModel(input) {
     ['週跑量', EXPORT_TIER_LABELS[tier]],
     ['練法', EXPORT_METHOD_LABELS[method]],
     ['全馬推估範圍', rangeText],
-    ...paceLines.map((line) => ['訓練配速', line]),
     ['訓練課說明', EXPORT_WARMUP_NOTE],
     ['', ''],
     ...DISCLAIMER_LINES.map((line) => ['提醒', line]),
   ];
   if (tier === 'low') metaLines.push(['提醒', TIER_WARNING_LINE]);
-  metaLines.push(
-    ['', ''],
-    ['公式出處', '全馬推估公式改編自 Vickers & Vertosick（2016），CC BY 4.0，省略賽道難度調整。'],
-    ['論文 DOI', '10.1186/s13102-016-0052-y'],
-    ['授權', 'https://creativecommons.org/licenses/by/4.0/'],
-    ['工具網址', TOOL_URL]
-  );
+  metaLines.push(['', ''], ['工具網址', TOOL_URL]);
+
+  const planStats = computePlanSummaryStats(weeks);
 
   return {
     filename: buildFilename(distance, parsed.minutes, parsed.seconds, tier, method),
     rangeText,
+    planStats,
     zones,
     weeks,
     weekRows,
     detailRows,
+    zoneTableRows,
+    referencePapers: typeof REFERENCE_PAPERS !== 'undefined' ? REFERENCE_PAPERS : [],
+    referencesIntro: typeof REFERENCES_INTRO !== 'undefined' ? REFERENCES_INTRO : '',
     metaLines,
     summary: { distance, tier, method, minutes: parsed.minutes, seconds: parsed.seconds, timeStr },
   };
@@ -198,12 +288,19 @@ const exportApi = {
   TOOL_URL,
   buildExportModel,
   exportDayPacePlain,
+  exportDayTableCellText,
+  exportDayTableCellLines,
+  exportDayPaceDisplayLines,
+  exportWeekColumnText,
+  exportWeekTotalDisplay,
+  computePlanSummaryStats,
   exportDayCellLines,
   buildFilename,
 };
 
 if (typeof module !== 'undefined' && module.exports) {
   require('./calc.js');
+  require('./references.js');
   module.exports = exportApi;
 }
 if (typeof globalThis !== 'undefined') {

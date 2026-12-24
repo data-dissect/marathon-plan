@@ -6,8 +6,6 @@ const TIER_LABELS = { low: '40 公里以下', mid: '40–65 公里', high: '65 �
 const METHOD_LABELS = { standard: '一般常規', threshold: '挪威式（單次閾值）' };
 const DISTANCE_LABELS = { '5k': '5K', '10k': '10K' };
 
-const WARMUP_NOTE = '總公里數含熱身與收操，熱身收操用輕鬆跑配速。';
-
 const DEFAULT_TIME = {
   '5k': { minutes: 25, seconds: 0 },
   '10k': { minutes: 52, seconds: 0 },
@@ -19,9 +17,6 @@ const state = {
   method: 'standard',
 };
 
-let expandAllWeeks = false;
-let weekOpenSnapshot = null;
-let printLayoutActive = false;
 let timeEditedByUser = false;
 
 const els = {
@@ -32,6 +27,7 @@ const els = {
   method: document.getElementById('method'),
   inputAlert: document.getElementById('input-alert'),
   results: document.getElementById('results'),
+  summaryStrip: document.getElementById('summary-strip'),
   marathonEstimate: document.getElementById('marathon-estimate'),
   zones: document.getElementById('zones'),
   weekBars: document.getElementById('week-bars'),
@@ -57,10 +53,6 @@ function maxLongKm(weeks) {
     }
   }
   return m;
-}
-
-function roundKm(km) {
-  return Math.round(km * 10) / 10;
 }
 
 function bindSegmented(container, key) {
@@ -98,52 +90,9 @@ function parseInputs() {
   return parseTimeFields({ minutesRaw: els.min.value, secondsRaw: els.sec.value });
 }
 
-function dayPaceHtml(day, zones) {
-  const plain = exportDayPacePlain(day, zones);
-  if (!plain) return '';
-  return plain
-    .split('\n')
-    .map((line, i) =>
-      i > 0 && line === EXPORT_WARMUP_NOTE ? `<div class="pace-note">${line}</div>` : `<div>${line}</div>`
-    )
-    .join('');
-}
-
 function whyButton(key) {
   if (!key) return '';
   return `<button type="button" class="btn-link why-btn" data-why="${key}">為什麼這樣排？</button>`;
-}
-
-function weekBlocks() {
-  return els.weeksContainer ? [...els.weeksContainer.querySelectorAll('details.week-block')] : [];
-}
-
-function beginPrintLayout() {
-  if (printLayoutActive) return;
-  printLayoutActive = true;
-  const blocks = weekBlocks();
-  weekOpenSnapshot = blocks.map((d) => d.open);
-  blocks.forEach((d) => {
-    d.open = true;
-  });
-  document.body.classList.add('printing');
-}
-
-function endPrintLayout() {
-  if (!printLayoutActive) return;
-  const blocks = weekBlocks();
-  if (weekOpenSnapshot) {
-    blocks.forEach((d, i) => {
-      if (weekOpenSnapshot[i] !== undefined) d.open = weekOpenSnapshot[i];
-    });
-  }
-  weekOpenSnapshot = null;
-  printLayoutActive = false;
-  document.body.classList.remove('printing');
-}
-
-function raceWeekSummaryText(week) {
-  return `比賽週：${exportRaceWeekTotalText(week)} 公里`;
 }
 
 function buildDayMap(week) {
@@ -152,97 +101,106 @@ function buildDayMap(week) {
   return map;
 }
 
-function renderWeekSchedule(weeks, zones, method) {
-  const maxLong = maxLongKm(weeks);
-  els.weeksContainer.innerHTML = '';
-  for (const week of weeks) {
-    const details = document.createElement('details');
-    details.className = 'week-block';
-    details.dataset.week = String(week.week);
-    if (week.week === 1 || expandAllWeeks) details.open = true;
+function dayCellHtml(day, zones) {
+  const lines = exportDayTableCellLines(day, zones);
+  if (lines.length === 1 && lines[0] === '休息') {
+    return '<div class="cell-line cell-rest">休息</div>';
+  }
+  const paceCount = day ? exportDayPaceDisplayLines(day, zones).length : 0;
+  const paceStart = paceCount > 0 ? lines.length - paceCount : lines.length;
+  const parts = lines.map((line, i) => {
+    let cls = 'cell-line';
+    if (i === 0) cls += ' cell-title';
+    else if (i >= paceStart) cls += ' cell-pace';
+    if (i === 0) {
+      return `<div class="${cls}"><strong>${escapeHtml(line)}</strong></div>`;
+    }
+    return `<div class="${cls}">${escapeHtml(line)}</div>`;
+  });
+  return parts.join('');
+}
 
-    const badges = [];
-    if (week.phase !== '比賽週') badges.push(`<span class="badge">${week.phase}</span>`);
-    else badges.push('<span class="badge race-week-badge">比賽週</span>');
-    if (week.recovery) {
-      badges.push(
-        `<span class="badge recovery">恢復週 <button type="button" class="btn-link why-btn why-badge" data-why="plan_structure" aria-label="恢復週說明">？</button></span>`
-      );
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function weekColumnHtml(week) {
+  const text = exportWeekColumnText(week);
+  const [l1, l2] = text.split('\n');
+  return `<div class="cell-line"><strong>${escapeHtml(l1)}</strong></div><div class="cell-line cell-phase">${escapeHtml(l2 || '')}</div>`;
+}
+
+function renderMasterTable(weeks, zones, method) {
+  const maxLong = maxLongKm(weeks);
+  const table = document.createElement('table');
+  table.id = 'master-schedule';
+  table.className = 'master-table';
+  table.innerHTML = `
+    <thead>
+      <tr>
+        <th class="col-week" scope="col">週次</th>
+        <th class="col-total" scope="col">總公里<span class="th-unit">（公里）</span></th>
+        ${DAYS_ORDER.map((d) => `<th scope="col">週${d}<span class="th-unit">（公里）</span></th>`).join('')}
+      </tr>
+    </thead>
+    <tbody></tbody>
+  `;
+  const tbody = table.querySelector('tbody');
+
+  for (const week of weeks) {
+    const tr = document.createElement('tr');
+    tr.dataset.week = String(week.week);
+    if (week.recovery) tr.classList.add('row-recovery');
+    if (week.phase === '減量') tr.classList.add('row-taper');
+    if (week.week === 16) tr.classList.add('row-race-week');
+
+    const weekCell = document.createElement('td');
+    weekCell.className = 'col-week';
+    weekCell.innerHTML = weekColumnHtml(week);
+
+    const totalCell = document.createElement('td');
+    totalCell.className = 'col-total mono';
+    if (week.week === 16) {
+      totalCell.innerHTML = `<div class="total-race"><div>${week.total_km}</div><div class="total-race-plus">＋全馬</div></div>`;
+    } else {
+      totalCell.textContent = exportWeekTotalDisplay(week);
     }
 
-    const summary = document.createElement('summary');
-    summary.className = 'week-head';
-    const kmLine =
-      week.week === 16
-        ? `<span class="mono race-week-summary">${raceWeekSummaryText(week)}</span>`
-        : `<span class="mono">${week.total_km} 公里</span>`;
-    summary.innerHTML = `
-      <strong>第 ${week.week} 週</strong>
-      ${kmLine}
-      ${badges.join('')}
-    `;
-    details.appendChild(summary);
-
-    const body = document.createElement('div');
-    body.className = 'week-body';
+    tr.append(weekCell, totalCell);
 
     const dayMap = buildDayMap(week);
-    const cards = document.createElement('div');
-    cards.className = 'day-cards';
-    const table = document.createElement('table');
-    table.className = 'day-table';
-    table.innerHTML =
-      '<thead><tr><th>日</th><th>課表</th><th>配速</th><th></th></tr></thead><tbody></tbody>';
-    const tbody = table.querySelector('tbody');
-
     for (const dayName of DAYS_ORDER) {
       const day = dayMap[dayName];
       const whyKey = day ? getWhyKey(day, week, method, maxLong) : null;
-      const why = whyButton(whyKey);
-
-      if (!day) {
-        const card = document.createElement('div');
-        card.className = 'day-card rest';
-        card.innerHTML = `<h4>週${dayName}</h4><p>休息</p>`;
-        cards.appendChild(card);
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td>週${dayName}</td><td colspan="2">休息</td><td></td>`;
-        tbody.appendChild(tr);
-        continue;
+      const td = document.createElement('td');
+      const kind = exportDayKind(day);
+      td.className = `day-cell kind-${kind}`;
+      if (whyKey) {
+        td.dataset.why = whyKey;
+        td.setAttribute('role', 'button');
+        td.setAttribute('tabindex', '0');
+        td.setAttribute('title', '點一下看為什麼這樣排');
       }
-
-      const mainLine = day.main ? `<div>${day.main}</div>` : '';
-      const paceHtml = dayPaceHtml(day, zones);
-      const card = document.createElement('div');
-      card.className = 'day-card';
-      card.innerHTML = `
-        <h4>週${dayName} · ${day.name} · ${day.km} 公里</h4>
-        <div class="day-meta">${mainLine}${paceHtml}</div>
-        ${why}
-      `;
-      cards.appendChild(card);
-
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>週${dayName}</td>
-        <td class="col-workout"><strong>${day.name}</strong> · ${day.km} 公里${mainLine ? `<br>${day.main}` : ''}</td>
-        <td class="col-pace">${paceHtml || '—'}</td>
-        <td class="col-why">${why}</td>
-      `;
-      tbody.appendChild(tr);
+      td.innerHTML = dayCellHtml(day, zones);
+      tr.appendChild(td);
     }
-
-    body.appendChild(cards);
-    body.appendChild(table);
-    details.appendChild(body);
-    els.weeksContainer.appendChild(details);
+    tbody.appendChild(tr);
   }
 
-  els.weeksContainer.querySelectorAll('.why-btn').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openWhy(btn.dataset.why);
+  els.weeksContainer.innerHTML = '';
+  els.weeksContainer.appendChild(table);
+
+  els.weeksContainer.querySelectorAll('.day-cell[data-why]').forEach((cell) => {
+    const open = () => openWhy(cell.dataset.why);
+    cell.addEventListener('click', open);
+    cell.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        open();
+      }
     });
   });
 }
@@ -260,7 +218,7 @@ function closeWhy() {
 }
 
 function renderBars(weeks) {
-  const maxKm = Math.max(...weeks.map((w) => (w.week === 16 ? w.total_km : w.total_km)));
+  const maxKm = Math.max(...weeks.map((w) => w.total_km));
   els.weekBars.innerHTML = '';
   let raceWeek = null;
   for (const w of weeks) {
@@ -275,24 +233,13 @@ function renderBars(weeks) {
     const heightPct = Math.max(12, (w.total_km / maxKm) * 100);
     bar.style.height = `${heightPct}%`;
     const weekLabel = w.week === 16 ? '比賽' : String(w.week);
-    if (w.week === 16) {
-      bar.title = raceWeekSummaryText(w);
-      bar.innerHTML = `
-        <span class="bar-label">${weekLabel}</span>
-        <span class="bar-km mono">${w.total_km}</span>
-      `;
-    } else {
-      bar.title = `第 ${w.week} 週：${w.total_km} 公里`;
-      bar.innerHTML = `
-        <span class="bar-label">${weekLabel}</span>
-        <span class="bar-km mono">${w.total_km}</span>
-      `;
-    }
+    bar.title = w.week === 16 ? exportRaceWeekTotalText(w) : `第 ${w.week} 週：${w.total_km} 公里`;
+    bar.innerHTML = `<span class="bar-label">${weekLabel}</span><span class="bar-km mono">${w.total_km}</span>`;
     els.weekBars.appendChild(bar);
   }
   const caption = document.getElementById('week-bars-caption');
   if (caption && raceWeek) {
-    caption.textContent = `第 16 週長條僅顯示賽前跑量（不含比賽），高度 ${raceWeek.total_km} 公里；${raceWeekSummaryText(raceWeek)}。`;
+    caption.textContent = `第 16 週長條僅顯示賽前跑量（不含比賽），高度 ${raceWeek.total_km} 公里；${exportRaceWeekTotalText(raceWeek)}。`;
   } else if (caption) caption.textContent = '';
 }
 
@@ -301,9 +248,20 @@ function renderZones(zones) {
   els.zones.innerHTML = order
     .map((key) => {
       const z = zones[key];
-      return `<li><strong>${z.label}</strong> <span class="mono">${formatPaceRange(z.low, z.high)}</span>／公里<span class="hint"> — ${z.feel}</span></li>`;
+      return `<tr><td>${z.label}</td><td class="mono">${formatPaceRange(z.low, z.high)}</td><td>${z.feel}</td></tr>`;
     })
     .join('');
+}
+
+function renderReferences() {
+  const list = document.getElementById('references-list');
+  const intro = document.getElementById('references-intro');
+  if (intro && window.REFERENCES_INTRO) intro.textContent = REFERENCES_INTRO;
+  if (!list || !window.REFERENCE_PAPERS) return;
+  list.innerHTML = REFERENCE_PAPERS.map(
+    (p) =>
+      `<li><span class="ref-cite">${p.cite}</span>：${p.use}。<a href="https://doi.org/${p.doi}" target="_blank" rel="noopener noreferrer">doi.org/${p.doi}</a></li>`
+  ).join('');
 }
 
 function setExportEnabled(enabled) {
@@ -325,7 +283,35 @@ function buildCurrentExportModel() {
   });
 }
 
-function updatePrintSummary(parsed, v) {
+function renderSummaryStrip(rangeText, planStats) {
+  if (!els.summaryStrip) return;
+  els.summaryStrip.innerHTML = `
+    <div class="summary-grid">
+      <a class="summary-card" href="#" data-why="marathon_estimate">
+        <span class="summary-label">全馬推估</span>
+        <span class="summary-value mono">${rangeText}</span>
+      </a>
+      <div class="summary-card">
+        <span class="summary-label">16 週總公里<span class="summary-sub">（不含比賽）</span></span>
+        <span class="summary-value mono">${planStats.totalKmExRace}</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">最長一次長跑</span>
+        <span class="summary-value mono">${planStats.maxLongRunKm}<span class="summary-unit"> 公里</span></span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">最高一週跑量</span>
+        <span class="summary-value mono">${planStats.peakWeekKm}<span class="summary-unit"> 公里</span></span>
+      </div>
+    </div>
+  `;
+  els.summaryStrip.querySelector('[data-why]')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    openWhy('marathon_estimate');
+  });
+}
+
+function updatePrintSummary(parsed) {
   const timeStr = `${parsed.minutes}:${String(parsed.seconds).padStart(2, '0')}`;
   els.printSummary.innerHTML = `
     <p><strong>本課表條件</strong></p>
@@ -357,29 +343,13 @@ function render() {
   }
 
   setExportEnabled(true);
-
   els.inputAlert.classList.add('hidden');
   els.results.classList.remove('hidden');
-  updatePrintSummary(parsed, v);
+  updatePrintSummary(parsed);
 
   const computed = computeAll(state.distance, v.totalSec, state.tier);
   const range = computed.range;
   const rangeText = formatMarathonRange(range.low, range.high);
-  let note = '資料中，條件相近的跑者約有一半落在這段；約四分之一更慢。';
-  if (range.sampleNote) note += '（樣本較少）';
-  els.marathonEstimate.innerHTML = `
-    <div class="stat-card">
-      <h3>全馬推估範圍（週跑量 ${computed.km} 公里代表值）</h3>
-      <p class="value mono">${rangeText}</p>
-      <p class="hint">${note}</p>
-      ${whyButton('marathon_estimate')}
-    </div>
-  `;
-  els.marathonEstimate.querySelector('.why-btn')?.addEventListener('click', () => openWhy('marathon_estimate'));
-
-  renderZones(computed.zones);
-  els.tierWarning.classList.toggle('hidden', state.tier !== 'low');
-
   const plans = window.PLANS_DATA;
   if (!plans || !plans.plans) {
     els.weeksContainer.innerHTML = '<p class="alert">課表資料未載入。</p>';
@@ -391,19 +361,29 @@ function render() {
     els.weeksContainer.innerHTML = '<p class="alert">課表資料異常，請聯繫維護者。</p>';
     return;
   }
+  const model = buildExportModel({
+    distance: state.distance,
+    tier: state.tier,
+    method: state.method,
+    minutes: parsed.minutes,
+    seconds: parsed.seconds,
+    plansData: plans,
+  });
+  renderSummaryStrip(rangeText, model.planStats);
+  renderZones(computed.zones);
+  els.tierWarning.classList.toggle('hidden', state.tier !== 'low');
+  if (els.marathonEstimate) els.marathonEstimate.textContent = rangeText;
   renderBars(weeks);
-  renderWeekSchedule(weeks, computed.zones, state.method);
+  renderMasterTable(weeks, computed.zones, state.method);
 }
 
 function init() {
   if (!window.PLANS_DATA) {
-    document.body.insertAdjacentHTML(
-      'afterbegin',
-      '<p class="alert">無法載入課表資料（plans.js）。</p>'
-    );
+    document.body.insertAdjacentHTML('afterbegin', '<p class="alert">無法載入課表資料（plans.js）。</p>');
     return;
   }
 
+  renderReferences();
   bindDistance();
   bindSegmented(els.tier, 'tier');
   bindSegmented(els.method, 'method');
@@ -419,13 +399,6 @@ function init() {
     });
   });
 
-  document.getElementById('btn-expand-all').addEventListener('click', () => {
-    expandAllWeeks = true;
-    els.weeksContainer.querySelectorAll('details.week-block').forEach((d) => {
-      d.open = true;
-    });
-  });
-
   document.getElementById('btn-print').addEventListener('click', () => {
     window.print();
   });
@@ -434,22 +407,6 @@ function init() {
     const model = buildCurrentExportModel();
     if (model) downloadExcel(model);
   });
-
-  window.addEventListener('beforeprint', beginPrintLayout);
-  window.addEventListener('afterprint', endPrintLayout);
-  window.matchMedia('print').addEventListener('change', (e) => {
-    if (e.matches) beginPrintLayout();
-    else endPrintLayout();
-  });
-  const syncPrintMedia = () => {
-    if (window.matchMedia('print').matches) {
-      if (!printLayoutActive) beginPrintLayout();
-    } else if (printLayoutActive) {
-      endPrintLayout();
-    }
-    requestAnimationFrame(syncPrintMedia);
-  };
-  requestAnimationFrame(syncPrintMedia);
 
   document.getElementById('why-close').addEventListener('click', closeWhy);
   els.modal.addEventListener('click', (e) => {

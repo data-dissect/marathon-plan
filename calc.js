@@ -73,7 +73,7 @@ function formatPace(secPerKm) {
 }
 
 function formatPaceRange(lowSec, highSec) {
-  return `${formatPace(lowSec)} – ${formatPace(highSec)}`;
+  return `${formatPace(lowSec)}–${formatPace(highSec)}`;
 }
 
 /**

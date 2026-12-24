@@ -32,7 +32,7 @@ function maxLinesInWeekDay(day) {
 function buildWorkbookSheets(model) {
   const { daysOrder, warmupNote } = planExportConsts();
   const footnote = warmupNote;
-  const dayHeaders = ['週次', '階段', '總公里', ...daysOrder.map((d) => `週${d}`)];
+  const dayHeaders = ['週次', '總公里', ...daysOrder.map((d) => `週${d}`)];
   const weekRows = [
     {
       height: 28,
@@ -41,9 +41,10 @@ function buildWorkbookSheets(model) {
   ];
   for (const w of model.weekRows) {
     const cells = [
-      { v: w.week, type: 'n', style: 'number' },
-      { v: w.phase, style: 'text' },
-      { v: w.totalKm, type: 'n', style: 'number' },
+      { v: w.weekCol, style: 'text' },
+      w.week === 16
+        ? { v: w.totalDisplay, style: 'text' }
+        : { v: w.totalKm, type: 'n', style: 'number' },
     ];
     let maxLines = 1;
     for (const d of daysOrder) {
@@ -87,27 +88,110 @@ function buildWorkbookSheets(model) {
     });
   }
 
-  const metaRows = model.metaLines.map((pair, i) => ({
-    height: 20,
-    cells: [
-      { v: pair[0], style: i === 0 ? 'header' : 'text' },
-      { v: pair[1] ?? '', style: 'text' },
-    ],
-  }));
+  const metaRows = [];
+  for (const pair of model.metaLines) {
+    if (pair[0] === '全馬推估範圍') {
+      metaRows.push({
+        height: 20,
+        cells: [
+          { v: pair[0], style: 'header' },
+          { v: pair[1] ?? '', style: 'text' },
+        ],
+      });
+      metaRows.push({
+        height: 24,
+        cells: [
+          { v: '訓練配速', style: 'header' },
+          { v: '配速', style: 'header' },
+          { v: '體感', style: 'header' },
+        ],
+      });
+      for (const row of model.zoneTableRows || []) {
+        metaRows.push({
+          height: 20,
+          cells: [
+            { v: row[0], style: 'text' },
+            { v: row[1], style: 'number' },
+            { v: row[2], style: 'text' },
+          ],
+        });
+      }
+      continue;
+    }
+    metaRows.push({
+      height: 20,
+      cells: [
+        { v: pair[0], style: pair[0] === '項目' ? 'header' : 'text' },
+        { v: pair[1] ?? '', style: 'text' },
+      ],
+    });
+  }
+  if (model.referencePapers?.length) {
+    metaRows.push({
+      height: 22,
+      cells: [
+        { v: '參考論文', style: 'header' },
+        { v: model.referencesIntro || '', style: 'text' },
+        { v: '', style: 'text' },
+      ],
+    });
+    for (const p of model.referencePapers) {
+      metaRows.push({
+        height: 40,
+        cells: [
+          { v: '', style: 'text' },
+          {
+            v: `${p.cite}：${p.use}。https://doi.org/${p.doi}`,
+            style: 'footnote',
+          },
+          { v: '', style: 'text' },
+        ],
+      });
+    }
+  }
 
   const filterRef = `A1:G${detailRows.length}`;
   const filterDatabase = `$A$1:$G$${detailRows.length}`;
+
+  const ps = model.planStats || {};
+  const conditionPairs = [
+    ['項目', '內容'],
+    ['路跑成績', model.metaLines.find((p) => p[0] === '路跑成績')?.[1] || ''],
+    ['週跑量', model.metaLines.find((p) => p[0] === '週跑量')?.[1] || ''],
+    ['練法', model.metaLines.find((p) => p[0] === '練法')?.[1] || ''],
+    ['全馬推估', model.rangeText],
+    ['16 週總公里（不含比賽）', ps.totalKmExRace],
+    ['最長一次長跑（公里）', ps.maxLongRunKm],
+    ['最高一週跑量（公里）', ps.peakWeekKm],
+  ];
+  const conditionRows = conditionPairs.map((pair, i) => ({
+    height: 22,
+    cells: [
+      { v: pair[0], style: i === 0 ? 'header' : 'text' },
+      pair[0].includes('公里') && typeof pair[1] === 'number'
+        ? { v: pair[1], type: 'n', style: 'number' }
+        : { v: pair[1] ?? '', style: 'text' },
+    ],
+  }));
 
   return [
     {
       name: '16週課表',
       rows: weekRows,
-      cols: [5, 18, 10, ...Array(7).fill(16)],
+      cols: [11, 8, ...Array(7).fill(14)],
       freeze: { xSplit: 1, ySplit: 1, topLeftCell: 'B2' },
       fitToPage: true,
       page: { landscape: true },
       printTitles: '$1:$1',
       mergeCells: [mergeFootnote],
+    },
+    {
+      name: '條件',
+      rows: conditionRows,
+      cols: [22, 36],
+      fitToPage: true,
+      page: { landscape: false },
+      printTitles: '$1:$1',
     },
     {
       name: '每日明細',
@@ -123,7 +207,7 @@ function buildWorkbookSheets(model) {
     {
       name: '配速與說明',
       rows: metaRows,
-      cols: [16, 64],
+      cols: [16, 22, 40],
       fitToPage: true,
       page: { landscape: false },
       printTitles: '$1:$1',

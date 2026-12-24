@@ -3,58 +3,65 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="依 5K 或 10K 成績與週跑量，產生全馬 16 週訓練課表、推估完賽時間與訓練配速。資料只在你的裝置上計算。"
+    />
     <title>全馬 16 週課表產生器｜數據解剖室</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231e293b'/%3E%3Cpath d='M6 22h4l3-8 4 14 3-10h6' stroke='%2356b4e9' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <div class="wrap">
-      <header>
+      <header class="site-header">
         <h1>全馬 16 週課表產生器</h1>
-        <p>依 5K／10K 成績與週跑量，顯示全馬推估、訓練配速與課表。資料只在你的裝置上計算，不上傳。</p>
+        <p class="header-lead">依 5K／10K 成績與週跑量產生課表。資料只在你的裝置上計算，不上傳。</p>
       </header>
 
-      <section class="panel disclaimers">
-        <p>依據文獻設計，不代表整份課表經研究證實。推估時間不是保證。</p>
-        <p>開始前，請確認最近一個月跑過接近第 1 週長跑的距離（13／16／20 公里）。達不到就先累積跑量。</p>
-        <p>出現疼痛或身體不適請先停練；有慢性病、久未運動或懷孕，請先諮詢醫療人員。</p>
-        <p id="tier-warning" class="warn-tier hidden">這個跑量跑全馬，後段通常會比較辛苦。時間允許的話，先把跑量練起來再報名。</p>
-      </section>
-
       <section class="panel form-panel no-print">
-        <h2>1. 輸入近期路跑成績</h2>
-        <div class="form-row">
-          <label>距離</label>
-          <div class="segmented" id="distance" role="group">
-            <button type="button" data-value="5k" aria-pressed="true">5K</button>
-            <button type="button" data-value="10k" aria-pressed="false">10K</button>
+        <div class="form-grid">
+          <div class="form-col">
+            <h2>路跑成績</h2>
+            <div class="form-row">
+              <label>距離</label>
+              <div class="segmented" id="distance" role="group">
+                <button type="button" data-value="5k" aria-pressed="true">5K</button>
+                <button type="button" data-value="10k" aria-pressed="false">10K</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="minutes">成績（分、秒）</label>
+              <div class="time-inputs">
+                <input id="minutes" type="text" inputmode="numeric" pattern="[0-9]*" value="25" aria-label="分" />
+                <span>分</span>
+                <input id="seconds" type="text" inputmode="numeric" pattern="[0-9]*" value="0" aria-label="秒" />
+                <span>秒</span>
+              </div>
+              <p class="hint">5K 14:00–50:00、10K 29:00–105:00</p>
+            </div>
           </div>
-        </div>
-        <div class="form-row">
-          <label for="minutes">成績（分、秒）</label>
-          <div class="time-inputs">
-            <input id="minutes" type="text" inputmode="numeric" pattern="[0-9]*" value="25" aria-label="分" />
-            <span>分</span>
-            <input id="seconds" type="text" inputmode="numeric" pattern="[0-9]*" value="0" aria-label="秒" />
-            <span>秒</span>
+          <div class="form-col">
+            <h2>週跑量</h2>
+            <div class="form-row">
+              <label>最近一個月<strong>實際</strong>週跑量</label>
+              <div class="segmented segmented-stack" id="tier" role="group">
+                <button type="button" data-value="low" aria-pressed="false">40 公里以下</button>
+                <button type="button" data-value="mid" aria-pressed="true">40–65 公里</button>
+                <button type="button" data-value="high" aria-pressed="false">65 公里以上</button>
+              </div>
+            </div>
           </div>
-          <p class="hint">合理範圍：5K 14:00–50:00、10K 29:00–105:00</p>
-        </div>
-
-        <h2>2. 最近一個月週跑量</h2>
-        <div class="form-row">
-          <label>請選最近一個月<strong>實際</strong>的週跑量，不是想達到的量。</label>
-          <div class="segmented" id="tier" role="group">
-            <button type="button" data-value="low" aria-pressed="false">40 公里以下</button>
-            <button type="button" data-value="mid" aria-pressed="true">40–65 公里</button>
-            <button type="button" data-value="high" aria-pressed="false">65 公里以上</button>
-          </div>
-        </div>
-
-        <h2>3. 練法</h2>
-        <div class="form-row">
-          <div class="segmented" id="method" role="group">
-            <button type="button" data-value="standard" aria-pressed="true">一般常規</button>
-            <button type="button" data-value="threshold" aria-pressed="false">挪威式（單次閾值）</button>
+          <div class="form-col">
+            <h2>練法</h2>
+            <div class="form-row">
+              <div class="segmented segmented-stack" id="method" role="group">
+                <button type="button" data-value="standard" aria-pressed="true">一般常規</button>
+                <button type="button" data-value="threshold" aria-pressed="false">挪威式（單次閾值）</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -64,22 +71,52 @@
       <div id="print-summary" class="print-only panel"></div>
 
       <section id="results" class="hidden">
-        <div class="panel">
-          <div class="toolbar no-print">
-            <button type="button" id="btn-print">列印／存 PDF</button>
-            <button type="button" id="btn-excel" disabled>下載 Excel</button>
-          </div>
-          <h2>全馬推估</h2>
-          <div id="marathon-estimate"></div>
+        <div class="toolbar no-print results-toolbar">
+          <button type="button" id="btn-print">列印／存 PDF</button>
+          <button type="button" id="btn-excel" disabled>下載 Excel</button>
         </div>
 
-        <section class="panel">
-          <h2>訓練配速（估計）</h2>
-          <ul class="zone-list" id="zones"></ul>
+        <section id="summary-strip" class="summary-strip panel" aria-label="課表摘要"></section>
+
+        <section class="panel disclaimers reminders-panel">
+          <p>依據文獻設計，不代表整份課表經研究證實。推估時間不是保證。<a href="#references" class="ref-jump">看參考論文</a></p>
+          <p>開始前，請確認最近一個月跑過接近第 1 週長跑的距離（13／16／20 公里）。達不到就先累積跑量。</p>
+          <p>出現疼痛或身體不適請先停練；有慢性病、久未運動或懷孕，請先諮詢醫療人員。</p>
+          <p id="tier-warning" class="warn-tier hidden">這個跑量跑全馬，後段通常會比較辛苦。時間允許的話，先把跑量練起來再報名。</p>
         </section>
 
-        <section class="panel">
-          <h2>16 週總覽</h2>
+        <section class="panel panel-schedule" id="schedule-panel">
+          <h2 class="week-schedule-title">16 週課表總表</h2>
+          <div id="marathon-estimate" class="sr-only"></div>
+          <div id="schedule-legend" class="schedule-legend">
+            <span class="day-legend quality">重點課</span>
+            <span class="day-legend long">長跑</span>
+            <span class="day-legend easy">輕鬆跑</span>
+            <span class="day-legend rest">休息</span>
+            <span class="day-legend race">比賽</span>
+          </div>
+          <p class="schedule-warmup hint">公里數含熱身收操；配速單位：分:秒／公里。點任一堂課，看為什麼這樣排。</p>
+          <p class="scroll-hint no-print">左右滑動看整週</p>
+          <div id="weeks-container" class="master-scroll-wrap"></div>
+        </section>
+
+        <section class="panel print-panel-compact print-keep-zones" id="zones-panel">
+          <h2>訓練配速（估計）</h2>
+          <p class="hint pace-unit-hint">配速：分:秒／公里</p>
+          <table class="zones-table" id="zones-table">
+            <thead>
+              <tr>
+                <th>名稱</th>
+                <th>配速</th>
+                <th>體感</th>
+              </tr>
+            </thead>
+            <tbody id="zones"></tbody>
+          </table>
+        </section>
+
+        <section class="panel print-hide-overview" id="week-overview-panel">
+          <h2>16 週跑量長條圖</h2>
           <div class="week-legend">
             <span class="legend-normal">一般週</span>
             <span class="legend-recovery">恢復週</span>
@@ -89,23 +126,16 @@
           <div class="week-bars" id="week-bars" aria-label="每週跑量長條圖"></div>
           <p id="week-bars-caption" class="week-bars-caption hint"></p>
         </section>
-
-        <section class="panel">
-          <h2 class="week-schedule-title">每週課表</h2>
-          <div class="week-toolbar no-print">
-            <button type="button" id="btn-expand-all" class="btn-secondary">全部展開</button>
-          </div>
-          <div id="weeks-container"></div>
-        </section>
       </section>
 
-      <footer class="site-footer">
-        <p>
-          全馬推估公式改編自 Vickers &amp; Vertosick（2016），
-          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>，省略賽道難度調整。
-          論文：
-          <a href="https://doi.org/10.1186/s13102-016-0052-y" target="_blank" rel="noopener noreferrer">doi.org/10.1186/s13102-016-0052-y</a>
-        </p>
+      <section class="panel references-panel" id="references">
+        <h2>參考論文</h2>
+        <p class="references-intro" id="references-intro"></p>
+        <ol class="references-list" id="references-list"></ol>
+      </section>
+
+      <footer class="site-footer no-print">
+        <p>數據解剖室・全馬 16 週課表產生器</p>
       </footer>
     </div>
 
@@ -121,6 +151,7 @@
     <script src="calc.js"></script>
     <script src="why.js"></script>
     <script src="plans.js"></script>
+    <script src="references.js"></script>
     <script src="plan-export.js"></script>
     <script src="xlsx.js"></script>
     <script src="excel-export.js"></script>
