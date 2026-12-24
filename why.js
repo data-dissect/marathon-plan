@@ -1,4 +1,4 @@
-/** 「為什麼這樣排？」說明 */
+/** 「為什麼這樣排？」說明文字 */
 const WHY_ITEMS = {
   marathon_estimate: {
     title: '全馬推估',

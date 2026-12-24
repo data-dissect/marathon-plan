@@ -225,7 +225,7 @@ header p {
 
 .week-bar .bar-km {
   position: absolute;
-  top: 42%;
+  top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   font-size: 0.55rem;
@@ -233,18 +233,6 @@ header p {
   color: var(--bg);
   font-weight: 700;
   text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
-  pointer-events: none;
-}
-
-.week-bar .bar-note {
-  position: absolute;
-  top: 58%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 0.45rem;
-  line-height: 1;
-  color: var(--bg);
-  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -627,8 +615,7 @@ header p {
     background: #000 !important;
   }
 
-  .week-bar .bar-km,
-  .week-bar .bar-note {
+  .week-bar .bar-km {
     color: #fff !important;
   }
 

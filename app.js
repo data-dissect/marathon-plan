@@ -8,6 +8,11 @@ const DISTANCE_LABELS = { '5k': '5K', '10k': '10K' };
 
 const WARMUP_NOTE = '總公里數含熱身與收操，熱身收操用輕鬆跑配速。';
 
+const DEFAULT_TIME = {
+  '5k': { minutes: 25, seconds: 0 },
+  '10k': { minutes: 52, seconds: 0 },
+};
+
 const state = {
   distance: '5k',
   tier: 'mid',
@@ -17,6 +22,7 @@ const state = {
 let expandAllWeeks = false;
 let weekOpenSnapshot = null;
 let printLayoutActive = false;
+let timeEditedByUser = false;
 
 const els = {
   distance: document.getElementById('distance'),
@@ -61,6 +67,27 @@ function bindSegmented(container, key) {
     btn.addEventListener('click', () => {
       state[key] = btn.dataset.value;
       container.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+      render();
+    });
+  });
+}
+
+function applyDefaultTime(distance) {
+  const d = DEFAULT_TIME[distance];
+  els.min.value = String(d.minutes);
+  els.sec.value = String(d.seconds);
+}
+
+function bindDistance() {
+  els.distance.querySelectorAll('button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.value;
+      if (next === state.distance) return;
+      state.distance = next;
+      els.distance.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+      if (!timeEditedByUser) {
+        applyDefaultTime(next);
+      }
       render();
     });
   });
@@ -264,7 +291,6 @@ function renderBars(weeks) {
       bar.innerHTML = `
         <span class="bar-label">${weekLabel}</span>
         <span class="bar-km mono">${w.total_km}</span>
-        <span class="bar-note">不含比賽</span>
       `;
     } else {
       bar.title = `第 ${w.week} 週：${w.total_km} 公里`;
@@ -277,7 +303,7 @@ function renderBars(weeks) {
   }
   const caption = document.getElementById('week-bars-caption');
   if (caption && raceWeek) {
-    caption.textContent = `第 16 週長條高度為賽前跑量（${raceWeek.total_km} 公里），${raceWeekSummaryText(raceWeek)}。`;
+    caption.textContent = `第 16 週長條僅顯示賽前跑量（不含比賽），高度 ${raceWeek.total_km} 公里；${raceWeekSummaryText(raceWeek)}。`;
   } else if (caption) caption.textContent = '';
 }
 
@@ -366,13 +392,19 @@ function init() {
     return;
   }
 
-  bindSegmented(els.distance, 'distance');
+  bindDistance();
   bindSegmented(els.tier, 'tier');
   bindSegmented(els.method, 'method');
 
   [els.min, els.sec].forEach((el) => {
-    el.addEventListener('input', render);
-    el.addEventListener('change', render);
+    el.addEventListener('input', () => {
+      timeEditedByUser = true;
+      render();
+    });
+    el.addEventListener('change', () => {
+      timeEditedByUser = true;
+      render();
+    });
   });
 
   document.getElementById('btn-expand-all').addEventListener('click', () => {
