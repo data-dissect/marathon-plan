@@ -17,6 +17,10 @@ const state = {
   method: 'standard',
 };
 
+/** 長片公開後才填網址；留空時不顯示「看影片」，避免連到私人影片 */
+const VIDEO_URL = 'https://youtu.be/_SiOPgh3NaU';
+const SUBSCRIBE_URL = 'https://www.youtube.com/@datadissect?sub_confirmation=1';
+
 let timeEditedByUser = false;
 
 const els = {
@@ -264,6 +268,14 @@ function renderReferences() {
   ).join('');
 }
 
+function renderChannelLinks() {
+  document.getElementById('subscribe-link').href = SUBSCRIBE_URL;
+  if (!VIDEO_URL) return;
+  const video = document.getElementById('video-link');
+  video.href = VIDEO_URL;
+  video.classList.remove('hidden');
+}
+
 function setExportEnabled(enabled) {
   if (els.btnExcel) els.btnExcel.disabled = !enabled;
 }
@@ -412,6 +424,7 @@ function init() {
 
   renderReferences();
   renderOriginal();
+  renderChannelLinks();
   bindDistance();
   bindSegmented(els.tier, 'tier');
   bindSegmented(els.method, 'method');

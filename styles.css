@@ -552,6 +552,29 @@ header p {
   color: var(--blue);
 }
 
+.channel-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.channel-link {
+  padding: 0.6rem 1.1rem;
+  border: 1px solid var(--blue);
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.channel-link.hidden {
+  display: none;
+}
+
+.channel-link:hover,
+.channel-link:focus-visible {
+  background: rgba(86, 180, 233, 0.18);
+}
+
 .original-notes {
   margin: 0.85rem 0 0.5rem;
   padding-left: 1.25rem;
