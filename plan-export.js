@@ -199,9 +199,10 @@ function buildExportModel(input) {
 
   const computed = computeAll(distance, v.totalSec, tier);
   const key = exportPlanKey(tier, method);
-  const weeks = plansData.plans[key];
+  let weeks = plansData.plans[key];
   if (!weeks || weeks.length !== 16) return null;
 
+  if (input.strength) weeks = strengthPlan(weeks, input.strength);
   const zones = computed.zones;
   const rangeText = formatMarathonRange(computed.range.low, computed.range.high);
   const timeStr = `${parsed.minutes}:${String(parsed.seconds).padStart(2, '0')}`;
@@ -216,14 +217,16 @@ function buildExportModel(input) {
     const dayCells = {};
     for (const dayName of EXPORT_DAYS_ORDER) {
       const day = dayMap[dayName];
+      const extra = week.extra?.[dayName];
+      const withExtra = text => extra ? (day ? text + '\n' : '') + extra : text;
       dayCells[dayName] = {
-        text: exportDayTableCellText(day, zones),
+        text: withExtra(exportDayTableCellText(day, zones)),
         kind: exportDayKind(day),
       };
       detailRows.push({
         week: week.week,
         dayName,
-        name: day ? day.name : '休息',
+        name: withExtra(day ? day.name : '休息'),
         km: exportDetailKm(day),
         main: day?.main || '',
         pace: day ? exportDayPacePlain(day, zones, { includeWarmupNote: false }) : '',
@@ -265,6 +268,7 @@ function buildExportModel(input) {
   const planStats = computePlanSummaryStats(weeks);
 
   return {
+    guide: input.strength ? strengthGuide(weeks, input.strength) : null,
     filename: buildFilename(distance, parsed.minutes, parsed.seconds, tier, method),
     rangeText,
     planStats,
@@ -299,6 +303,7 @@ const exportApi = {
 };
 
 if (typeof module !== 'undefined' && module.exports) {
+  Object.assign(globalThis, require('./strength.js'));
   require('./calc.js');
   require('./references.js');
   module.exports = exportApi;

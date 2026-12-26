@@ -71,7 +71,7 @@ function buildWorkbookSheets(model) {
   ];
   for (const row of model.detailRows) {
     const paceLines = row.pace ? row.pace.split('\n').length : 1;
-    const mainLines = row.main ? 1 : 0;
+    const mainLines = row.name.includes('\n') ? 3 : row.main ? 1 : 0;
     const lineCount = Math.max(1, paceLines + mainLines);
     const isRest = row.name === '休息';
     detailRows.push({
@@ -164,8 +164,9 @@ function buildWorkbookSheets(model) {
     ['最長一次長跑（公里）', ps.maxLongRunKm],
     ['最高一週跑量（公里）', ps.peakWeekKm],
   ];
+  if (model.guide) conditionPairs.push(...model.guide);
   const conditionRows = conditionPairs.map((pair, i) => ({
-    height: 22,
+    height: i >= 8 ? 68 : 22,
     cells: [
       { v: pair[0], style: i === 0 ? 'header' : 'text' },
       pair[0].includes('公里') && typeof pair[1] === 'number'

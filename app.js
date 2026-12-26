@@ -1,5 +1,6 @@
 /* global PLANS_DATA, formatMarathonRange, formatPaceRange, validateRaceInput, parseTimeFields, computeAll, getWhyKey, getWhyContent, formatWhySourceHtml */
 
+const english = new URLSearchParams(location.search).get('lang') === 'en';
 const DAYS_ORDER = ['一', '二', '三', '四', '五', '六', '日'];
 
 const TIER_LABELS = { low: '40 公里以下', mid: '40–65 公里', high: '65 公里以上' };
@@ -188,7 +189,9 @@ function renderMasterTable(weeks, zones, method) {
         td.setAttribute('tabindex', '0');
         td.setAttribute('title', '點一下看為什麼這樣排');
       }
-      td.innerHTML = dayCellHtml(day, zones);
+      const extra = week.extra?.[dayName];
+      td.innerHTML = day || !extra ? dayCellHtml(day, zones) : '';
+      if (extra) td.innerHTML += `<div class="lift-tag">${extra}</div>`;
       tr.appendChild(td);
     }
     tbody.appendChild(tr);
@@ -214,6 +217,7 @@ function openWhy(key) {
   els.modalTitle.textContent = item.title;
   els.modalBody.textContent = item.text;
   els.modalMeta.innerHTML = `證據等級：${item.level}｜來源：${formatWhySourceHtml(item.source)}`;
+  if (english) English.translate(els.modal);
   els.modal.classList.add('open');
 }
 
@@ -280,6 +284,45 @@ function setExportEnabled(enabled) {
   if (els.btnExcel) els.btnExcel.disabled = !enabled;
 }
 
+const liftOn = document.querySelector('#lift-on');
+const keyDay = document.querySelector('#key-day');
+const longDay = document.querySelector('#long-day');
+
+function liftOptions() {
+  if (!liftOn.checked) return null;
+  return {
+    key: +keyDay.value, long: +longDay.value,
+    beginner: document.querySelector('#experience').value === 'new',
+    once: document.querySelector('#once').checked
+  };
+}
+
+function renderStrength(model) {
+  document.querySelector('#lift-body').hidden = !model.guide;
+  if (!model.guide) return;
+  const groups = [];
+  for (const w of model.weeks) {
+    const days = DAYS_ORDER.filter(d => w.extra?.[d]?.startsWith('重訓'))
+      .map(d => '週' + d + ' ' + w.extra[d][3]).join('、');
+    const text = [days, w.warning].filter(Boolean).join(' · ') || '比賽週不練腿';
+    if (groups.at(-1)?.text === text) groups.at(-1).end = w.week;
+    else groups.push({start:w.week, end:w.week, text, warn:w.warning});
+  }
+  const row = ([label, value]) => `<div><b>${label}</b><span>${value}</span></div>`;
+  const [settings, menuA, menuB, ...rows] = model.guide;
+  const stages = rows.filter(([label]) => label.includes('–') || label === '第 16 週');
+  const note = label => rows.find(([name]) => name === label)[1];
+  document.querySelector('#lift-result').innerHTML = `
+    <div class="print-only">${settings[1]}</div>
+    <p>重點課隔天練 A，長跑前兩天練較輕的 B。只練一次就留 A。換日時會對調跑課，比賽週維持原表。</p>
+    <div class="lift-grid">${groups.map(({start,end,text,warn}) =>
+      `<div class="${warn ? 'lift-warn' : ''}"><b>第 ${start}${end === start ? '' : '–'+end} 週</b><span>${text}</span></div>`).join('')}</div>
+    <p>${note('間隔')}</p><p>新手前兩次，${note('新手前兩次')}</p>
+    <div class="lift-menu">${[menuA, menuB].map(row).join('')}</div>
+    <div class="lift-grid">${stages.map(row).join('')}</div>
+    <p>${note('用力程度')} 只做當週排到的動作。</p>`;
+}
+
 function buildCurrentExportModel() {
   const parsed = parseInputs();
   if (!parsed.ok) return null;
@@ -292,6 +335,7 @@ function buildCurrentExportModel() {
     minutes: parsed.minutes,
     seconds: parsed.seconds,
     plansData: window.PLANS_DATA,
+    strength: liftOptions(),
   });
 }
 
@@ -353,6 +397,17 @@ function renderOriginal() {
 }
 
 function render() {
+  renderPlan();
+  const link = document.querySelector('#language');
+  const target = new URL(location.href);
+  target.searchParams.set('lang', english ? 'zh' : 'en');
+  if (liftOn.checked) target.searchParams.set('strength', '1');
+  else target.searchParams.delete('strength');
+  link.href = target.href;
+  if (english) English.translate(document);
+}
+
+function renderPlan() {
   const isOriginal = state.method === 'original';
   document.getElementById('original-view').classList.toggle('hidden', !isOriginal);
   document.getElementById('method-hint').classList.toggle('hidden', !isOriginal);
@@ -407,21 +462,46 @@ function render() {
     minutes: parsed.minutes,
     seconds: parsed.seconds,
     plansData: plans,
+    strength: liftOptions(),
   });
   renderSummaryStrip(rangeText, model.planStats);
   renderZones(computed.zones);
   els.tierWarning.classList.toggle('hidden', state.tier !== 'low');
   if (els.marathonEstimate) els.marathonEstimate.textContent = rangeText;
-  renderBars(weeks);
-  renderMasterTable(weeks, computed.zones, state.method);
+  renderStrength(model);
+  renderBars(model.weeks);
+  renderMasterTable(model.weeks, computed.zones, state.method);
 }
 
 function init() {
+  if (english) {
+    document.documentElement.lang = 'en';
+    const link = document.querySelector('#language');
+    link.lang = 'zh-Hant';
+    link.textContent = '繁體中文';
+  }
   if (!window.PLANS_DATA) {
     document.body.insertAdjacentHTML('afterbegin', '<p class="alert">無法載入課表資料（plans.js）。</p>');
+    if (english) English.translate(document);
     return;
   }
 
+  for (const select of [keyDay, longDay]) {
+    DAYS_ORDER.forEach((d,i) => select.add(new Option('週'+d, i)));
+  }
+  keyDay.value = '1';
+  longDay.value = '6';
+  liftOn.checked = new URLSearchParams(location.search).get('strength') === '1';
+  function syncDays() {
+    for (const [select, other] of [[keyDay,longDay],[longDay,keyDay]]) {
+      for (const option of select.options) option.disabled = option.value === other.value;
+    }
+  }
+  syncDays();
+  document.querySelector('#strength').addEventListener('change', () => {
+    syncDays();
+    render();
+  });
   renderReferences();
   renderOriginal();
   renderChannelLinks();
@@ -446,12 +526,20 @@ function init() {
 
   document.getElementById('btn-print-original').addEventListener('click', () => window.print());
   document.getElementById('btn-excel-original').addEventListener('click', () => {
-    downloadXlsxBytes(buildXlsxBytes(buildOriginalSheets()), ORIGINAL_FILENAME);
+    const sheets = buildOriginalSheets();
+    if (english) downloadXlsxBytes(buildXlsxBytes(English.workbook(sheets), true), 'Norwegian-double-threshold.xlsx');
+    else downloadXlsxBytes(buildXlsxBytes(sheets), ORIGINAL_FILENAME);
   });
 
   els.btnExcel.addEventListener('click', () => {
     const model = buildCurrentExportModel();
-    if (model) downloadExcel(model);
+    if (!model) return;
+    if (english) {
+      const sheets = English.workbook(buildWorkbookSheets(model));
+      const {distance, tier, method, timeStr} = model.summary;
+      const name = ['Marathon', distance, timeStr.replace(':','m'), tier, method, model.guide ? 'strength' : 'running'];
+      downloadXlsxBytes(buildXlsxBytes(sheets, true), name.join('-') + '.xlsx');
+    } else downloadExcel(model);
   });
 
   document.getElementById('why-close').addEventListener('click', closeWhy);

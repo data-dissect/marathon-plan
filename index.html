@@ -17,6 +17,7 @@
   <body>
     <div class="wrap">
       <header class="site-header">
+        <a class="language no-print" id="language" lang="en" href="?lang=en">English</a>
         <h1>全馬 16 週課表產生器</h1>
         <p class="header-lead">依 5K／10K 成績與週跑量產生課表。資料只在你的裝置上計算，不上傳。</p>
       </header>
@@ -46,7 +47,7 @@
           <div class="form-col">
             <h2>週跑量</h2>
             <div class="form-row">
-              <label>最近一個月<strong>實際</strong>週跑量</label>
+              <label id="mileage-label">最近一個月<strong>實際</strong>週跑量</label>
               <div class="segmented segmented-stack" id="tier" role="group">
                 <button type="button" data-value="low" aria-pressed="false">40 公里以下</button>
                 <button type="button" data-value="mid" aria-pressed="true">40–65 公里</button>
@@ -73,6 +74,19 @@
       <div id="print-summary" class="print-only panel"></div>
 
       <section id="results" class="hidden">
+        <section class="panel lift" id="strength">
+          <label class="lift-switch no-print"><input type="checkbox" id="lift-on"> 加入腿部重訓</label>
+          <div id="lift-body" hidden>
+            <p><strong>頻道設計，沒有全馬試驗</strong>。適用沒受傷的成人跑者。懷孕、有傷、正在痛或有慢性病，先問醫師或物理治療師。</p>
+            <div class="lift-controls no-print">
+              <label>重點課<select id="key-day"></select></label>
+              <label>長跑<select id="long-day"></select></label>
+              <label>重訓經驗<select id="experience"><option value="new">新手</option><option value="trained">有經驗</option></select></label>
+              <label><input id="once" type="checkbox"> 每週只能一次</label>
+            </div>
+            <div id="lift-result" aria-live="polite"></div>
+          </div>
+        </section>
         <div class="toolbar no-print results-toolbar">
           <button type="button" id="btn-print">列印／存 PDF</button>
           <button type="button" id="btn-excel" disabled>下載 Excel</button>
@@ -179,9 +193,11 @@
     <script src="plans.js"></script>
     <script src="references.js"></script>
     <script src="original.js"></script>
+    <script src="strength.js"></script>
     <script src="plan-export.js"></script>
     <script src="xlsx.js"></script>
     <script src="excel-export.js"></script>
+    <script src="en.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
